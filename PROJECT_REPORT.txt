@@ -1,0 +1,545 @@
+================================================================================
+                         PROJECT REPORT — VISIONSENSE
+          AI-Powered Retail Analytics Platform for Orientbell Limited
+================================================================================
+
+1. PROJECT OVERVIEW
+--------------------------------------------------------------------------------
+
+Project Name    : VisionSense
+Organization    : Orientbell Limited (OBTB Showrooms)
+Domain          : AI-Powered Retail Analytics / Computer Vision
+Category        : Full-Stack Web Application with AI Microservice
+
+VisionSense is an intelligent retail analytics platform designed to convert
+ordinary showroom CCTV cameras into an AI-powered customer behavior intelligence
+system. It helps showroom managers at Orientbell Limited understand how customers
+interact with tile displays across OBTB showrooms exhibiting Wall Tiles, Floor
+Tiles, Kitchen Tiles, Living Room Tiles, Bathroom Tiles, and Elevation Tiles.
+
+The system provides real-time visitor tracking, movement heatmaps, dwell time
+measurement, facial sentiment analysis, tile size preference insights, and
+automated AI-driven business intelligence — all through a professional analytics
+dashboard accessible via web browser.
+
+
+2. PROBLEM STATEMENT
+--------------------------------------------------------------------------------
+
+Tile showrooms receive significant foot traffic daily, but managers lack data-
+driven insights about customer behavior. Key unanswered questions include:
+
+  - Which tile categories attract the most customer interest?
+  - How long do customers spend viewing specific displays?
+  - What is the customer sentiment toward different tile types?
+  - Are large format tiles or small tiles more popular?
+  - Which zones need layout optimization to improve engagement?
+
+Without actionable data, layout decisions and product placement remain based
+on intuition rather than evidence. VisionSense solves this by transforming
+CCTV footage into structured analytics using AI and computer vision.
+
+
+3. OBJECTIVES
+--------------------------------------------------------------------------------
+
+  (a) Track visitors anonymously from entry to exit using AI person detection
+  (b) Map customer movements across six defined showroom zones
+  (c) Measure dwell time per zone with noise filtering for pass-by traffic
+  (d) Analyze customer emotions using facial sentiment detection
+  (e) Compare customer interest in small tiles vs large format tiles
+  (f) Generate automated AI insights for business decision-making
+  (g) Provide real-time analytics through a professional web dashboard
+  (h) Enable report export in Excel format for offline analysis
+
+
+4. TECHNOLOGY STACK
+--------------------------------------------------------------------------------
+
+  COMPONENT           TECHNOLOGY                  PURPOSE
+  ─────────────────   ──────────────────────────  ──────────────────────────
+  Frontend            React.js 18                 UI framework
+                      Tailwind CSS 3              Styling (light theme)
+                      Recharts                    Data visualization
+                      Socket.io Client            Real-time updates
+                      Lucide React                Icon library
+                      Vite 5                      Build tool & dev server
+
+  Backend             Node.js                     Server runtime
+                      Express.js 4                REST API framework
+                      Socket.io                   WebSocket server
+                      Mongoose 8                  MongoDB ODM
+                      XLSX                        Excel report generation
+
+  AI Microservice     Python 3                    AI service runtime
+                      Flask                       REST API framework
+                      OpenCV                      Image processing
+                      YOLOv8 (Ultralytics)        Person detection model
+                      DeepSORT / ByteTrack        Multi-object tracking
+                      DeepFace / FER              Emotion recognition
+
+  Database            MongoDB Atlas               Cloud NoSQL database
+
+  Real-Time           Socket.io                   Bidirectional event stream
+
+
+5. SYSTEM ARCHITECTURE
+--------------------------------------------------------------------------------
+
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │                        CLIENT (Browser)                            │
+  │   React Dashboard ← Socket.io ← REST API Responses                │
+  └────────────────────────────────┬────────────────────────────────────┘
+                                   │
+                    ┌──────────────┴──────────────┐
+                    │                             │
+          ┌─────────▼──────────┐      ┌───────────▼──────────┐
+          │  Node.js Backend   │      │  Python AI Service   │
+          │  (Express + IO)    │      │  (Flask)             │
+          │  Port: 5000        │      │  Port: 5001          │
+          │                    │      │                      │
+          │  - REST APIs       │      │  - YOLOv8 Detection  │
+          │  - Socket.io       │      │  - DeepSORT Tracking │
+          │  - Data Simulator  │      │  - Sentiment (FER)   │
+          │  - Report Export   │      │  - Staff Detection   │
+          └─────────┬──────────┘      │  - Insight Engine    │
+                    │                 └──────────────────────┘
+                    │
+          ┌─────────▼──────────┐
+          │   MongoDB Atlas    │
+          │                    │
+          │  Collections:      │
+          │  - visitors        │
+          │  - zones           │
+          │  - dwelltimes      │
+          │  - sentiments      │
+          │  - analytics       │
+          │  - insights        │
+          └────────────────────┘
+
+
+6. DATABASE DESIGN
+--------------------------------------------------------------------------------
+
+  Collection: visitors
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  visitor_id          String        Unique anonymous identifier (VIS-0001)
+  entry_time          Date          Timestamp of showroom entry
+  exit_time           Date          Timestamp of showroom exit
+  movement_path       Array         List of visited zones with timestamps
+  is_staff            Boolean       Staff flag (excluded from analytics)
+  status              String        active / exited
+  total_dwell_time    Number        Total time spent in showroom (seconds)
+  current_zone        String        Zone where visitor currently is
+
+  Collection: zones
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  name                String        Zone name (e.g., Kitchen Tiles)
+  category            String        Tile category
+  tile_size           String        small / large / mixed
+  coordinates         Object        Blueprint position {x, y, width, height}
+  color               String        Display color for visualization
+  total_visits        Number        Cumulative visit count
+
+  Collection: dwelltimes
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  visitor_id          String        Reference to visitor
+  zone_id             ObjectId      Reference to zone
+  zone_name           String        Zone name
+  duration            Number        Dwell time in seconds
+  is_valid            Boolean       True if duration >= 3 seconds
+  is_passby           Boolean       True if duration < 3 seconds (noise)
+
+  Collection: sentiments
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  visitor_id          String        Reference to visitor
+  zone_id             ObjectId      Reference to zone
+  zone_name           String        Zone name
+  emotion             String        interested/neutral/confused/dissatisfied
+  confidence          Number        Detection confidence (0-100%)
+  lighting_condition  String        good / moderate / low
+  preprocessing       Boolean       Whether preprocessing was applied
+
+  Collection: analytics
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  date                Date          Analytics date
+  total_footfall      Number        Total entries for the day
+  unique_visitors     Number        Customer count (excluding staff)
+  staff_count         Number        Staff detected count
+  peak_hours          Array         Top 3 busiest hours
+  avg_dwell_time      Number        Average valid dwell time
+  hourly_footfall     Array         Visitor count per hour
+  zone_stats          Array         Per-zone engagement metrics
+
+  Collection: insights
+  ─────────────────────────────────────────────────────────────
+  Field               Type          Description
+  type                String        trend / alert / recommendation / anomaly
+  message             String        Human-readable insight text
+  severity            String        info / warning / critical
+  zone_name           String        Related zone
+  metric_value        Number        Associated numeric value
+
+
+7. SYSTEM MODULES
+--------------------------------------------------------------------------------
+
+  MODULE 1: Visitor Tracking System
+  ─────────────────────────────────
+  - Uses YOLOv8 person detection to identify individuals in CCTV frames
+  - DeepSORT / ByteTrack assigns anonymous Visitor IDs (VIS-XXXX)
+  - Tracks visitors from entry to exit across the showroom
+  - Displays bounding boxes on the live monitoring canvas
+  - Full anonymization — no facial images stored
+  - Data: visitor_id, entry_time, exit_time, movement_path
+
+  MODULE 2: Showroom Zonal Mapping
+  ─────────────────────────────────
+  - Showroom blueprint divided into 6 logical zones:
+      1. Wall Tiles       4. Living Room Tiles
+      2. Floor Tiles      5. Bathroom Tiles
+      3. Kitchen Tiles    6. Elevation Tiles
+  - Each zone has mapped coordinates on the blueprint layout
+  - System detects when visitors enter and exit each zone
+  - Zone metadata includes tile size classification (small/large/mixed)
+
+  MODULE 3: Dwell Time Analytics
+  ──────────────────────────────
+  - Calculates duration each visitor spends in each zone
+  - Example: Visitor VIS-0014 → Kitchen Tiles: 45 seconds
+  - Noise filtering: visits under 3 seconds classified as pass-by traffic
+  - Stores valid vs pass-by statistics for accuracy reporting
+  - Aggregated stats: average dwell, max dwell, total dwell per zone
+
+  MODULE 4: Heatmap Visualization
+  ───────────────────────────────
+  - Generates movement density heatmaps overlaid on showroom blueprint
+  - Gradient coloring: Blue (low) → Orange (high) → Red (very high)
+  - Heat intensity calculated from cumulative dwell time per zone
+  - Includes visit count, average dwell, and tile size indicators
+
+  MODULE 5: Tile Size Preference Analysis
+  ────────────────────────────────────────
+  - Zones classified by tile size: Small Tiles vs Large Format
+  - Compares visitor engagement across size categories
+  - Metrics: total visits, average dwell time, total engagement time
+  - Identifies preference winner with percentage breakdown
+  - Per-zone bar chart with color-coded tile size indicators
+
+  MODULE 6: Facial Sentiment Analysis
+  ────────────────────────────────────
+  - AI emotion recognition classifies facial expressions:
+      Interested | Neutral | Confused | Dissatisfied
+  - Lighting-Robust Preprocessing Pipeline:
+      Camera Frame → Brightness Normalization → Contrast Enhancement
+      (CLAHE) → Face Alignment → Emotion Classification
+  - Confidence scores per detection (55-98%)
+  - Per-zone sentiment mapping with radar chart visualization
+  - Lighting condition tracking (good/moderate/low)
+
+  MODULE 7: Automated Data Pipeline
+  ──────────────────────────────────
+  Pipeline Flow:
+    Video Frame → Person Detection (YOLOv8) → Visitor Tracking
+    (DeepSORT) → Zone Mapping → Emotion Detection (DeepFace/FER)
+    → Analytics Dataset → MongoDB Storage
+  - Structured records stored in MongoDB collections
+  - Real-time broadcasting via Socket.io WebSockets
+
+  MODULE 8: Analytics Dashboard
+  ─────────────────────────────
+  Web-based analytics portal with 7 pages:
+
+    Page 1: Dashboard Overview
+      - Total Footfall, Unique Customers, Avg Dwell Time, Peak Hour
+      - Smart Detection Dashboard (Staff vs Customer breakdown)
+      - Hourly Footfall Distribution chart
+      - Customer Sentiment pie chart
+      - Zone Engagement bar chart
+      - AI Insights panel
+
+    Page 2: Live Showroom Monitor
+      - Simulated CCTV camera canvas with bounding boxes
+      - YOLOv8 person detection visualization
+      - Real-time activity feed (entries, exits, zone transitions)
+      - Active visitors table with zone and type indicators
+
+    Page 3: Movement Heatmap
+      - Showroom blueprint with heat intensity overlay
+      - Zone engagement breakdown with intensity bars
+      - Tile size badges per zone
+
+    Page 4: Section Popularity Index
+      - Bar chart ranking zones by visitor count
+      - Noise filtering analysis (valid visits vs pass-by traffic)
+      - Dwell time vs conversion analysis with engagement scores
+
+    Page 5: Tile Size Preference Report
+      - Small vs Large format comparison cards
+      - Preference winner indicator
+      - Visit distribution pie chart
+      - Per-zone breakdown bar chart
+
+    Page 6: Customer Sentiment Analysis
+      - Emotion distribution cards with percentages
+      - Preprocessing pipeline visualization
+      - Emotion distribution bar chart
+      - Zone sentiment radar chart
+      - Lighting robustness metrics
+      - Sentiment by zone table
+
+    Page 7: Reports & Data Export
+      - Excel report download (5-sheet workbook)
+      - Report sheet previews with column details
+
+  MODULE 9: Report Generation
+  ───────────────────────────
+  Multi-sheet Excel workbook containing:
+    Sheet 1: Visitor Analytics (IDs, times, zones visited)
+    Sheet 2: Zone Engagement (visits, dwell times per zone)
+    Sheet 3: Sentiment Scores (emotion counts and confidence per zone)
+    Sheet 4: Tile Size Preferences (visits and dwell by tile size)
+    Sheet 5: Noise Filtering (valid visits vs pass-by per zone)
+
+  MODULE 10: Demo Data Simulation
+  ────────────────────────────────
+  - Generates realistic visitor movement data continuously
+  - New visitor every 4-8 seconds
+  - Each visitor traverses 2-5 random zones with realistic dwell times
+  - 6% of entries simulated as staff (badge color detection)
+  - Sentiment generated for each valid zone visit
+  - AI insights generated every 30 seconds
+  - Analytics aggregated every 15 seconds
+  - Socket.io broadcasts all events in real-time
+
+
+8. BONUS FEATURES (COMPETITION DIFFERENTIATORS)
+--------------------------------------------------------------------------------
+
+  FEATURE 1: Smart Staff vs Customer Detection
+  ─────────────────────────────────────────────
+  Purpose  : Improve tracking accuracy by excluding staff from analytics
+  Method   : Staff badge color detection simulation
+  Logic    : If person has staff badge color → mark as STAFF → exclude
+             from customer analytics; else → mark as CUSTOMER
+  Output   : Dashboard shows: Visitors Today: 124 | Staff: 7 | Customers: 117
+
+  FEATURE 2: Noise Filtering for Dwell Time
+  ──────────────────────────────────────────
+  Purpose  : Avoid counting passing traffic as genuine engagement
+  Method   : Minimum dwell threshold of 3 seconds
+  Logic    : If dwell_time < 3 seconds → classify as pass-by (noise)
+             else → count as valid interaction
+  Output   : Zone shows: Valid Visits: 38 | Pass-by Traffic: 17
+
+  FEATURE 3: Lighting-Robust Sentiment Detection
+  ───────────────────────────────────────────────
+  Purpose  : Ensure emotion detection works in varying lighting conditions
+  Method   : Image preprocessing pipeline before emotion classification
+  Pipeline : Camera Frame → Brightness Normalization (histogram equalization
+             or gamma correction) → Contrast Enhancement (CLAHE with
+             configurable clip limit) → Face Alignment (dlib 68 landmarks)
+             → Emotion Classification
+  Output   : Emotion Confidence — Interested: 82% | Neutral: 12% | Confused: 6%
+
+  FEATURE 4: AI Insight Generator
+  ────────────────────────────────
+  Purpose  : Transform raw data into actionable business intelligence
+  Types    : Trends, Alerts, Recommendations, Anomalies
+  Examples :
+    - "Kitchen Tiles attract 32% more attention than average"
+    - "Large tiles preferred by 61% of visitors in Floor Tiles"
+    - "Living Room zone engagement dropped 28% compared to yesterday"
+    - "Bathroom Tiles shows high confusion sentiment — review signage"
+
+
+9. API ENDPOINTS
+--------------------------------------------------------------------------------
+
+  ROUTE                          METHOD    DESCRIPTION
+  ─────────────────────────────  ──────    ──────────────────────────────────
+  /api/health                    GET       Service health check
+  /api/visitors                  GET       All visitors (paginated)
+  /api/visitors/active           GET       Currently active visitors
+  /api/visitors/breakdown        GET       Staff vs customer counts
+  /api/visitors/:visitorId       GET       Single visitor details
+  /api/zones                     GET       All showroom zones
+  /api/zones/popularity          GET       Zone popularity ranking
+  /api/dwelltime                 GET       Dwell time stats per zone
+  /api/dwelltime/noise-stats     GET       Noise filtering breakdown
+  /api/sentiment                 GET       Sentiment by zone
+  /api/sentiment/distribution    GET       Overall emotion distribution
+  /api/sentiment/lighting        GET       Lighting condition analysis
+  /api/analytics/overview        GET       Dashboard KPIs
+  /api/analytics/tile-preference GET       Small vs large tile analysis
+  /api/analytics/conversion      GET       Dwell time vs conversion
+  /api/heatmap                   GET       Heatmap zone intensity data
+  /api/insights                  GET       AI-generated insights
+  /api/reports/export            GET       Download Excel report
+
+  AI MICROSERVICE ENDPOINTS (Port 5001):
+  /api/detect                    POST      YOLOv8 person detection
+  /api/track                     POST      DeepSORT visitor tracking
+  /api/sentiment                 POST      Sentiment analysis
+  /api/insights                  GET       AI insight generation
+  /api/pipeline                  POST      Full analytics pipeline
+
+
+10. PROJECT STRUCTURE
+--------------------------------------------------------------------------------
+
+  orient_bell/
+  ├── backend/
+  │   ├── package.json
+  │   ├── .env
+  │   ├── server.js
+  │   ├── models/
+  │   │   ├── Visitor.js
+  │   │   ├── Zone.js
+  │   │   ├── DwellTime.js
+  │   │   ├── Sentiment.js
+  │   │   ├── Analytics.js
+  │   │   └── Insight.js
+  │   ├── routes/
+  │   │   ├── visitors.js
+  │   │   ├── zones.js
+  │   │   ├── dwelltime.js
+  │   │   ├── sentiment.js
+  │   │   ├── analytics.js
+  │   │   ├── heatmap.js
+  │   │   ├── reports.js
+  │   │   └── insights.js
+  │   └── services/
+  │       ├── seeder.js
+  │       └── simulator.js
+  │
+  ├── frontend/
+  │   ├── package.json
+  │   ├── index.html
+  │   ├── vite.config.js
+  │   ├── tailwind.config.js
+  │   ├── postcss.config.js
+  │   └── src/
+  │       ├── main.jsx
+  │       ├── App.jsx
+  │       ├── api.js
+  │       ├── index.css
+  │       ├── components/
+  │       │   ├── Sidebar.jsx
+  │       │   ├── Header.jsx
+  │       │   ├── StatCard.jsx
+  │       │   └── InsightPanel.jsx
+  │       └── pages/
+  │           ├── Dashboard.jsx
+  │           ├── LiveMonitor.jsx
+  │           ├── Heatmap.jsx
+  │           ├── SectionPopularity.jsx
+  │           ├── TileSizePreference.jsx
+  │           ├── SentimentAnalysis.jsx
+  │           └── Reports.jsx
+  │
+  ├── ai-service/
+  │   ├── requirements.txt
+  │   └── app.py
+  │
+  └── PROJECT_REPORT.txt
+
+
+11. HOW TO RUN
+--------------------------------------------------------------------------------
+
+  Prerequisites:
+    - Node.js 18+ installed
+    - Python 3.9+ installed
+    - MongoDB Atlas connection (configured in backend/.env)
+
+  Step 1: Start Backend
+    > cd backend
+    > npm install
+    > npm start
+    (Server starts on http://localhost:5000)
+
+  Step 2: Start Frontend
+    > cd frontend
+    > npm install
+    > npm run dev
+    (Dashboard opens at http://localhost:5173)
+
+  Step 3: Start AI Service (Optional)
+    > cd ai-service
+    > pip install -r requirements.txt
+    > python app.py
+    (AI service runs on http://localhost:5001)
+
+
+12. DEMO FLOW (RECOMMENDED PRESENTATION ORDER)
+--------------------------------------------------------------------------------
+
+  Step 1 → Open Dashboard Overview
+            Show KPI cards, staff/customer detection, hourly chart
+
+  Step 2 → Navigate to Live Showroom Monitor
+            Show CCTV canvas with bounding boxes, real-time event feed
+
+  Step 3 → Open Movement Heatmap
+            Show heat intensity overlay on showroom blueprint
+
+  Step 4 → Show Section Popularity Index
+            Zone ranking chart + noise filtering stats
+
+  Step 5 → Show Tile Size Preference Report
+            Small vs large tile comparison with preference winner
+
+  Step 6 → Open Customer Sentiment Analysis
+            Emotion cards, radar chart, lighting robustness metrics
+            Show preprocessing pipeline visualization
+
+  Step 7 → (WINNING MOMENT) Scroll to AI Insights
+            Let judges read the auto-generated business insights
+            "Kitchen Tiles attract 32% more attention than average"
+            "Large tiles preferred by 61% of visitors"
+
+  Step 8 → Show Reports & Export page
+            Download Excel report with 5 sheets
+
+
+13. KEY HIGHLIGHTS FOR EVALUATION
+--------------------------------------------------------------------------------
+
+  ✓ Complete full-stack application (React + Node.js + Python + MongoDB)
+  ✓ Real-time data updates via Socket.io WebSockets
+  ✓ Professional BI dashboard design (light corporate theme)
+  ✓ 6 showroom zones with coordinate-based mapping
+  ✓ Anonymous visitor tracking with unique IDs
+  ✓ Smart staff vs customer detection (badge color)
+  ✓ Noise filtering (3-second minimum dwell threshold)
+  ✓ Lighting-robust sentiment with preprocessing pipeline
+  ✓ AI insight generator (trends, alerts, recommendations, anomalies)
+  ✓ Multi-sheet Excel report export
+  ✓ Complete data pipeline (detection → tracking → mapping → sentiment)
+  ✓ Simulated demo data for real-time dashboard demonstration
+
+
+14. CONCLUSION
+--------------------------------------------------------------------------------
+
+VisionSense successfully demonstrates how AI and computer vision can transform
+retail showroom operations. By converting ordinary CCTV cameras into an
+intelligent customer behavior analytics system, Orientbell Limited showroom
+managers can make data-driven decisions about product placement, showroom
+layout optimization, and customer engagement strategies.
+
+The platform's ability to distinguish staff from customers, filter noise from
+genuine engagement, detect emotions under varying lighting, and automatically
+generate business insights positions it as a comprehensive retail intelligence
+solution purpose-built for the tile industry.
+
+================================================================================
+                    VisionSense © 2026 — Orientbell Limited
+                       AI-Powered Retail Intelligence
+================================================================================
